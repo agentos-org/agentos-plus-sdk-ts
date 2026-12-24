@@ -1,0 +1,9 @@
+dist/
+node_modules/
+*.tgz
+.env
+.env.*
+!.env.example
+.npmrc
+.DS_Store
+.tmp-preflight-*/

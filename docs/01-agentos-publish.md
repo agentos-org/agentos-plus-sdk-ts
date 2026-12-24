@@ -1,0 +1,42 @@
+# PublishKit 静态站点发布协议与打包约定
+
+本文说明 AgentOS SaaS SDK 中 `PublishKitClient.publish()` 使用的协议。调用方负责取得 AgentOS 用户令牌并传入客户端。各 Kit 的实现状态、首次接入示例和本地运行步骤见 [中文 README](../README.zh-CN.md)。
+
+需要提交 Web 应用审核时，可将 PublishKit 返回的 `url` 作为 `deployUrl` 填入独立 SDK `agent-store-publish` 的 `storeClient.submission.submit()`。商店认证与提审由该 SDK 处理。
+
+## HTTP 协议
+
+[`PublishKitClient`](../src/publish-kit/index.ts) 向服务基址下的 `POST /api/publish/v1/deployments` 发起请求。请求头携带用户的 `Authorization: Bearer <accessToken>` 和本次发布的 `Idempotency-Key`。表单使用 `multipart/form-data`。
+
+| 表单字段 | 编码约定 |
+| --- | --- |
+| `kind` | 当前支持 `static-site`。 |
+| `name` | 应用显示名称。同一发布重试时保持一致。 |
+| `appId` | 首次创建时省略该字段；更新时传入服务返回的十进制正整数字符串，最大为有符号 64 位整数。调用方应始终以字符串保存。 |
+| `archive` | 文件名为 `site.zip` 的二进制附件，包含快照目录下的文件。 |
+
+服务端负责校验用户和 OAuth 客户端归属、检查归档内容、登记部署并分配访问地址。成功时返回含三个字符串的 JSON 对象：`appId` 标识应用，`deploymentId` 标识这次部署，`url` 是访问地址。
+
+发布请求的超时时间为 120 秒。超时后，调用方可使用原幂等键重放原请求，由服务端识别已完成的部署。
+
+`publish()`、`list()` 和 `get()` 收到 HTTP 错误响应时，统一抛出从 `agentos-plus-sdk-ts/publish` 导出的 `AgentOSApiError`。调用方可以根据 `status` 区分更新目标不存在或归属不匹配（404）、同一幂等键对应不同发布内容（409）等情况。`code` 携带服务端错误标识，缺省时使用 HTTP 状态码。`publish()` 的错误消息保留 HTTP 状态码和响应正文。用法见 [中文 README](../README.zh-CN.md#类型与错误处理)。
+
+## 查询成品
+
+`list()` 调用 `GET /api/publish/v1/apps`，返回当前用户在当前 OAuth client 下的静态站点数组，按应用最近更新时间倒序。没有成品时返回空数组。`get(appId)` 调用 `GET /api/publish/v1/apps/{appId}`，找不到、已删除或不属于当前用户和 client 时返回 404。两者均携带用户 Bearer token。Plus 从当前身份派生 Store OpenID 和 clientId，并以服务端凭据访问 Store 查询接口。
+
+每项返回 `appId`、`name`、最近上传的 `deploymentId`、`url` 和 `status`。尚未分配域名时 `url` 为 null。`PUBLISHED` 表示最近上传已是公开版本，`STAGED` 表示最近上传尚未公开，之前的版本仍可能在线。
+
+## 为什么要验证 ZIP 字节
+
+SDK 每次调用都会重新读取目录并打包。即使文件内容相同，条目顺序或时间字段变化也会改变 ZIP 字节，影响按内容识别重试的服务。打包实现按相对路径排序，并将 ZIP 条目的日历字段固定为 `2000-01-01 00:00:00`。fflate 使用本地日期字段写入 ZIP，修改时间设置时需要保留跨时区字节一致性。
+
+文件类型允许列表、路径校验与大小限制集中在[打包实现](../src/publish-kit/static-site.ts)。[归档测试](../tests/static-site.test.mjs)在临时目录生成多文件快照，并在不同时区的 Node.js 进程中比较完整 ZIP。调整压缩选项或升级 fflate 时，可用这条测试检查同一版本在不同主机上的重试行为；不同 SDK 版本之间的归档兼容性需要另行比较。
+
+## 部署与验证
+
+第三方应用使用自己注册的 OAuth 客户端获取 AgentOS 用户令牌，发布时需要 `agentos.write` 权限。Plus 负责将用户身份映射到 Store，PublishKit 只返回发布结果，不签发 Store 访问令牌。
+
+自托管的 Plus 和 Store 需要使用同一身份体系，并配置好内置商店客户端和回调。独立 `external` 模式仅支持 `PUBLISH_OAUTH_CLIENT_ID` 指定的客户端。
+
+本仓的 [HTTP 测试](../test/publish.test.mjs)用本地服务检查请求头、表单、更新和错误传播。[公开入口测试](../test/public-api.test.mjs)从包名导入 SDK，验证可见导出和调用行为。实际的 OAuth 鉴权、服务端幂等去重、网站上线与域名解析，需要在对应服务的集成环境验证。协议字段发生变化时，应核对 publishKit 的接收端和消费方的请求构造。

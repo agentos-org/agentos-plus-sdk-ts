@@ -1,0 +1,82 @@
+{
+  "name": "agentos-plus-sdk-ts",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for AgentOS SaaS authentication, usage queries and static site publishing on Node.js",
+  "keywords": [
+    "agentos",
+    "sdk",
+    "typescript",
+    "oauth2",
+    "static-site"
+  ],
+  "homepage": "https://github.com/agentos-org/agentos-plus-sdk-ts#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentos-org/agentos-plus-sdk-ts.git"
+  },
+  "bugs": {
+    "url": "https://github.com/agentos-org/agentos-plus-sdk-ts/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src/**/*.ts",
+    "README.zh-CN.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./static-site": {
+      "types": "./dist/publish-kit/index.d.ts",
+      "import": "./dist/publish-kit/index.js"
+    },
+    "./auth": {
+      "types": "./dist/auth-kit/index.d.ts",
+      "import": "./dist/auth-kit/index.js"
+    },
+    "./publish": {
+      "types": "./dist/publish-kit/index.d.ts",
+      "import": "./dist/publish-kit/index.js"
+    },
+    "./usage": {
+      "types": "./dist/usage-kit/index.d.ts",
+      "import": "./dist/usage-kit/index.js"
+    },
+    "./remote": {
+      "types": "./dist/remote-kit/index.d.ts",
+      "import": "./dist/remote-kit/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "pnpm build && tsc -p test/consumer && node --test test/*.test.mjs tests/*.test.mjs",
+    "demo:auth": "node examples/auth.mjs",
+    "demo:publish": "node examples/web-demo/publish.mjs",
+    "demo:usage": "node examples/usage.mjs",
+    "web": "pnpm --filter @agentos-publish/web-demo run dev",
+    "example": "pnpm --filter @agentos-publish/web-demo run publish:site",
+    "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && pnpm run build"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "~5.9.3"
+  },
+  "packageManager": "pnpm@11.28.5+sha512.484563d30b4c2ad27cb48aa94ff2b302dbcebc8ff6bf28816c2589886e146ce7f76f354f3bc1a438e6f5e9768c302aa0a6f7add8232903cd4cf81426cbc14d9e",
+  "license": "MIT"
+}
