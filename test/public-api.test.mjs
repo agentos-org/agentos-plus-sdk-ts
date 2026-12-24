@@ -31,7 +31,8 @@ test('publish kit still validates, archives and uploads a repeatable snapshot', 
   t.after(() => rm(directory, { recursive: true, force: true }))
   const html = '<!doctype html><title>SDK test</title>'
   await writeFile(join(directory, 'index.html'), html)
-  const result = { appId: 'app', deploymentId: 'deployment', url: 'https://example.invalid' }
+  const result = { appId: 'app', deploymentId: 'deployment', url: 'https://example.invalid',
+    status: 'PUBLISHED', liveDeploymentId: 'deployment', message: null }
   const archives = []
   const fetchMock = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://api.example.invalid/api/publish/v1/deployments')

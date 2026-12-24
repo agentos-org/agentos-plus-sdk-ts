@@ -3,7 +3,13 @@ import { bearer, endpoint, readJson, type ClientOptions } from '../core/http.js'
 
 export { AgentOSApiError } from '../core/http.js'
 
-export interface PublishKitResult {
+interface SitePublicationState {
+  status: 'PUBLISHED' | 'STAGED' | 'SUSPENDED'
+  liveDeploymentId: string | null
+  message: string | null
+}
+
+export interface PublishKitResult extends SitePublicationState {
   appId: string
   deploymentId: string
   url: string
@@ -17,12 +23,11 @@ export interface PublishKitInput {
   idempotencyKey?: string
 }
 
-export interface PublishedApp {
+export interface PublishedApp extends SitePublicationState {
   appId: string
   name: string
   deploymentId: string
   url: string | null
-  status: 'PUBLISHED' | 'STAGED'
 }
 
 function validateAppId(appId: string) {
@@ -31,11 +36,18 @@ function validateAppId(appId: string) {
   }
 }
 
+function hasPublicationState(value: Partial<SitePublicationState>): boolean {
+  if (value.status === 'PUBLISHED') return typeof value.liveDeploymentId === 'string' && value.liveDeploymentId.length > 0 && value.message === null
+  if (value.liveDeploymentId !== null) return false
+  if (value.status === 'SUSPENDED') return typeof value.message === 'string' && value.message.length > 0
+  return value.status === 'STAGED' && value.message === null
+}
+
 function publishedApp(value: unknown): PublishedApp {
   const app = value as Partial<PublishedApp> | null
   if (!app || typeof app.appId !== 'string' || typeof app.name !== 'string' ||
       typeof app.deploymentId !== 'string' || (app.url !== null && typeof app.url !== 'string') ||
-      (app.status !== 'STAGED' && app.status !== 'PUBLISHED')) throw new Error('Invalid published app')
+      !hasPublicationState(app)) throw new Error('Invalid published app')
   return app as PublishedApp
 }
 
@@ -82,10 +94,10 @@ export class PublishKitClient {
     }, 'Publish failed')
     const { appId, deploymentId, url: siteUrl } = data
     if (typeof appId !== 'string' || !appId || typeof deploymentId !== 'string' || !deploymentId ||
-        typeof siteUrl !== 'string' || !siteUrl) {
+        typeof siteUrl !== 'string' || !siteUrl || !hasPublicationState(data)) {
       throw new Error('Invalid publish response')
     }
-    return { ...data, appId, deploymentId, url: siteUrl }
+    return { ...data, appId, deploymentId, url: siteUrl } as PublishKitResult
   }
 }
 

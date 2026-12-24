@@ -40,12 +40,13 @@ const site = await publish.publish({
   idempotencyKey: 'my-site-v1',
 })
 
-console.log(site.appId, site.deploymentId, site.url)
+if (site.status === 'SUSPENDED') console.warn(site.message)
+else console.log(site.appId, site.liveDeploymentId, site.url)
 ```
 
 将返回的 `appId` 保存为字符串。更新同一站点时，把它传给 `publish()`。重试同一份快照时复用幂等键，发布新版本时换用新键。
 
-`list()` 列出当前用户在当前 OAuth client 下的站点，`get(appId)` 查询单个站点。`PUBLISHED` 表示最近上传的版本已上线；`STAGED` 表示该版本待上线，旧版本可能仍可访问。查询需要部署包含成品查询接口的 Plus 和 Store。原有导入路径 `agentos-plus-sdk-ts/static-site` 也可使用。如需向 Agent Store 提审，可将发布结果的 URL 作为 `deployUrl` 传给独立的 `agent-store-publish` SDK。[发布协议与打包约定](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
+`list()` 列出当前用户在当前 OAuth client 下的站点，`get(appId)` 查询单个站点。发布、详情和列表均返回站点当前状态。`PUBLISHED` 表示网址可访问，当前提供的版本为 `liveDeploymentId`。`STAGED` 表示尚无线上版本。`SUSPENDED` 表示后台已下架，新文件仍可保存。此时应展示返回的 `message`，提示用户联系管理员。管理员可恢复指定版本，因此线上版本可能与上传的 `deploymentId` 不同。查询需要部署包含成品查询接口的 Plus 和 Store。原有导入路径 `agentos-plus-sdk-ts/static-site` 也可使用。如需向 Agent Store 提审，可将发布结果的 URL 作为 `deployUrl` 传给独立的 `agent-store-publish` SDK。[发布协议与打包约定](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
 
 ## 通过 AuthKit 登录
 

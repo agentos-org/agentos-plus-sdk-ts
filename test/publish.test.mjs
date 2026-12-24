@@ -19,7 +19,7 @@ test('creates without appId and updates by appId', async () => {
     received.push({ body, key: req.headers['idempotency-key'], auth: req.headers.authorization, path: req.url })
     res.writeHead(status, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(status === 200
-      ? { appId: '123', deploymentId: 'deployment-' + received.length, url: 'https://site.example.net' }
+      ? { appId: '123', deploymentId: 'deployment-' + received.length, url: 'https://site.example.net', status: 'PUBLISHED', liveDeploymentId: 'deployment-' + received.length, message: null }
       : { error: 'conflict' }))
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -69,4 +69,18 @@ test('publish and query share HTTP errors even when the gateway returns plain te
       return true
     })
   }
+})
+
+test('suspended publishes and queries return the hold and the selected version after restoration', async t => {
+  const kit = new PublishKitClient({ baseUrl: 'https://example.test', accessToken: 'fixture' })
+  const app = { appId: '123', name: 'site', deploymentId: 'new', url: 'https://site.example.test',
+    status: 'SUSPENDED', liveDeploymentId: null, message: '网页已下架，请联系管理员恢复上线。' }
+  t.mock.method(globalThis, 'fetch', async url => Response.json(String(url).endsWith('/apps') ? [app] : app))
+  const saved = await kit.publish({ kind: 'static-site', name: 'site', directory: './examples/web-demo/site' })
+  assert.equal(saved.status, 'SUSPENDED')
+  assert.equal(saved.message, app.message)
+  assert.deepEqual(await kit.get('123'), app)
+  assert.deepEqual(await kit.list(), [app])
+  Object.assign(app, { status: 'PUBLISHED', liveDeploymentId: 'previous', message: null })
+  assert.deepEqual(await kit.get('123'), app)
 })

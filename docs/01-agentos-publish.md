@@ -15,7 +15,7 @@
 | `appId` | 首次创建时省略该字段；更新时传入服务返回的十进制正整数字符串，最大为有符号 64 位整数。调用方应始终以字符串保存。 |
 | `archive` | 文件名为 `site.zip` 的二进制附件，包含快照目录下的文件。 |
 
-服务端负责校验用户和 OAuth 客户端归属、检查归档内容、登记部署并分配访问地址。成功时返回含三个字符串的 JSON 对象：`appId` 标识应用，`deploymentId` 标识这次部署，`url` 是访问地址。
+服务端负责校验用户和 OAuth 客户端归属、检查归档内容、登记部署并分配访问地址。发布响应中的 `appId` 标识应用，`deploymentId` 标识本次上传，`url` 是固定网址。`status`、`liveDeploymentId` 和 `message` 与查询接口含义相同。
 
 发布请求的超时时间为 120 秒。超时后，调用方可使用原幂等键重放原请求，由服务端识别已完成的部署。
 
@@ -25,7 +25,7 @@
 
 `list()` 调用 `GET /api/publish/v1/apps`，返回当前用户在当前 OAuth client 下的静态站点数组，按应用最近更新时间倒序。没有成品时返回空数组。`get(appId)` 调用 `GET /api/publish/v1/apps/{appId}`，找不到、已删除或不属于当前用户和 client 时返回 404。两者均携带用户 Bearer token。Plus 从当前身份派生 Store OpenID 和 clientId，并以服务端凭据访问 Store 查询接口。
 
-每项返回 `appId`、`name`、最近上传的 `deploymentId`、`url` 和 `status`。尚未分配域名时 `url` 为 null。`PUBLISHED` 表示最近上传已是公开版本，`STAGED` 表示最近上传尚未公开，之前的版本仍可能在线。
+每项返回 `appId`、`name`、最近上传的 `deploymentId`、`url` 和 `status`。尚未分配域名时 `url` 为 null。`PUBLISHED` 表示网站正在提供 `liveDeploymentId` 对应的内容，管理员恢复旧版时它可与最近上传的版本不同。`STAGED` 表示尚未上线。`SUSPENDED` 表示后台已下架，允许保存新版本，`message` 提示联系管理员恢复。后两种状态的 `liveDeploymentId` 均为 null。
 
 ## 为什么要验证 ZIP 字节
 

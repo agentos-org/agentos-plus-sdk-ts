@@ -130,7 +130,7 @@ test('usage routes preserve decimals, empty quotas, pagination and business erro
 
 test('published apps use scoped bearer queries and preserve string IDs and error status', async t => {
   const kit = new AgentOSPlus({ baseUrl, accessToken: 'mine' }).publishKit
-  const app = { appId: '9223372036854775807', deploymentId: 'd', name: 'Example', url: null, status: 'STAGED' }
+  const app = { appId: '9223372036854775807', deploymentId: 'd', name: 'Example', url: null, status: 'STAGED', liveDeploymentId: null, message: null }
   const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(init.headers.Authorization, 'Bearer mine')
     if (url.pathname === prefix + '/api/publish/v1/apps') return Response.json([app])

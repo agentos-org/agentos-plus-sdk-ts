@@ -40,12 +40,13 @@ const site = await publish.publish({
   idempotencyKey: 'my-site-v1',
 })
 
-console.log(site.appId, site.deploymentId, site.url)
+if (site.status === 'SUSPENDED') console.warn(site.message)
+else console.log(site.appId, site.liveDeploymentId, site.url)
 ```
 
 Save the returned `appId` as a string. Pass it to `publish()` to update the same site. Reuse the idempotency key when retrying the same snapshot and choose a new key for each new version.
 
-Use `list()` for sites owned by the current user and OAuth client, or `get(appId)` for one site. `PUBLISHED` means the latest upload is live. `STAGED` means that upload is awaiting publication, and an earlier version may still be live. Queries require deployments of Plus and Store that include the published-app endpoints. The `agentos-plus-sdk-ts/static-site` import remains available. For Agent Store review, pass the published URL as `deployUrl` to the separate `agent-store-publish` SDK. [Publishing protocol and archive rules (Chinese)](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
+Use `list()` for sites owned by the current user and OAuth client, or `get(appId)` for one site. Publish, get and list report the current site status. `PUBLISHED` means the URL serves `liveDeploymentId`. `STAGED` means it has no live release. `SUSPENDED` means uploads are saved while the site stays offline. Show the returned `message` and ask the user to contact an administrator. An administrator can restore a specific deployment, so `liveDeploymentId` may differ from the uploaded `deploymentId`. Queries require deployments of Plus and Store that include the published-app endpoints. The `agentos-plus-sdk-ts/static-site` import remains available. For Agent Store review, pass the published URL as `deployUrl` to the separate `agent-store-publish` SDK. [Publishing protocol and archive rules (Chinese)](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
 
 ## Sign in with AuthKit
 
