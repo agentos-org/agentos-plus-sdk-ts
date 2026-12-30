@@ -1,0 +1,19 @@
+appName: My Agent App
+bundleIdSuffix: myagentapp
+category: productivity
+supportedLanguages: "English, 中文"
+
+descriptions:
+  en: English description for first release
+  zh: 中文描述
+
+icon: ./assets/icon.png
+screenshots:
+  - ./assets/shot-1.png
+
+platforms:
+  macos:
+    version: 1.0.0
+    releaseNotes: Initial release
+    minSupportedOsVersion: 1.0.0
+    artifactPath: ./dist/MyApp.app

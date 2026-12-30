@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agent Store SDK 桌面示例</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab" data-tab="server">服务器</button>
+        <button type="button" class="tab active" data-tab="session">会话</button>
+        <button type="button" class="tab" data-tab="apps">应用</button>
+        <button type="button" class="tab" data-tab="publish">发布</button>
+      </nav>
+
+      <div class="tab-panels">
+      <section class="tab-panel" id="panel-server">
+        <p class="hint">
+          示例使用 AuthKit 授权码登录。修改后点击「应用配置」会立即切换 SDK 目标并保存到本示例目录
+          <code>.data/server-config.json</code>。回调地址须与该 OAuth 客户端登记的地址一致。切换后请到「会话」重新登录。
+        </p>
+        <div class="form-grid server-config-grid">
+          <label class="span-2">
+            <span>AgentOS 地址（含 /agentos-server）</span>
+            <input
+              id="field-agentos-base"
+              type="url"
+              autocomplete="off"
+              placeholder="https://www.agent-os.net/agentos-server"
+              required
+            />
+          </label>
+          <label>
+            <span>OAuth clientId</span>
+            <input
+              id="field-agentos-client-id"
+              type="text"
+              autocomplete="off"
+              placeholder="desktop-demo"
+              required
+            />
+          </label>
+          <label class="span-2">
+            <span>OAuth 回调地址</span>
+            <input
+              id="field-agentos-redirect-uri"
+              type="url"
+              autocomplete="off"
+              placeholder="http://127.0.0.1:43831/callback"
+              required
+            />
+          </label>
+        </div>
+        <div class="toolbar">
+          <button type="button" id="btn-apply-server" class="btn primary">应用配置</button>
+          <button type="button" id="btn-reset-server" class="btn">恢复默认</button>
+        </div>
+        <p id="server-status" class="status" aria-live="polite"></p>
+      </section>
+
+      <section class="tab-panel active" id="panel-session">
+        <div class="toolbar">
+          <button type="button" id="btn-login" class="btn primary">AgentOS 登录</button>
+          <button type="button" id="btn-refresh-token" class="btn">刷新 Token</button>
+          <button type="button" id="btn-whoami" class="btn">whoami</button>
+          <button type="button" id="btn-profile" class="btn">保存开发者资料</button>
+          <button type="button" id="btn-logout" class="btn danger">注销</button>
+        </div>
+        <div class="form-grid server-config-grid">
+          <label>
+            <span>显示名称</span>
+            <input id="field-display-name" type="text" maxlength="50" autocomplete="off" placeholder="LiteVar" />
+          </label>
+          <label>
+            <span>Bundle ID 前缀</span>
+            <input id="field-bundle-prefix" type="text" autocomplete="off" placeholder="com.litevar" />
+          </label>
+        </div>
+        <p id="status" class="status" aria-live="polite"></p>
+        <label class="field-label" for="token-box">本地会话（联调）</label>
+        <textarea id="token-box" class="log-box" readonly spellcheck="false"></textarea>
+        <pre id="whoami-box" class="json-box"></pre>
+      </section>
+
+      <section class="tab-panel" id="panel-apps">
+        <div class="toolbar">
+          <button type="button" id="btn-list-apps" class="btn primary">刷新应用列表</button>
+        </div>
+        <pre id="apps-box" class="json-box"></pre>
+      </section>
+
+      <section class="tab-panel" id="panel-publish">
+        <div class="publish-scroll">
+        <form id="publish-form" class="publish-sections" onsubmit="return false">
+          <section class="publish-section" aria-labelledby="publish-section-ensure">
+            <h2 class="publish-section-title" id="publish-section-ensure">1. 定位 / 创建应用</h2>
+            <div class="form-grid">
+              <label>
+                <span>应用名称</span>
+                <input id="field-app-name" type="text" placeholder="SDK Demo App" required />
+              </label>
+              <label>
+                <span>Bundle 后缀</span>
+                <input id="field-bundle-suffix" type="text" placeholder="sdkdemo001" required />
+              </label>
+            </div>
+            <div class="publish-section-footer">
+              <button type="button" id="btn-ensure-app" class="btn primary">定位 / 创建应用</button>
+            </div>
+            <div class="form-grid">
+              <label class="span-2">
+                <span>商店 appId</span>
+                <input id="field-app-id" type="text" readonly disabled placeholder="点击上方按钮定位或创建后自动填入" />
+              </label>
+            </div>
+          </section>
+
+          <section class="publish-section" aria-labelledby="publish-section-shared">
+            <h2 class="publish-section-title" id="publish-section-shared">2. 应用共用信息</h2>
+            <div class="form-grid">
+              <label class="span-2">
+                <span>英文描述（首版必填，支持多行 / Markdown）</span>
+                <textarea
+                  id="field-en-desc"
+                  rows="5"
+                  spellcheck="false"
+                  placeholder="支持多行文本和 Markdown"
+                >Desktop SDK demo application.</textarea>
+              </label>
+              <label>
+                <span>应用分类</span>
+                <select id="field-category" required></select>
+              </label>
+              <fieldset class="span-2 mode-fieldset identity-fieldset">
+                <legend>应用资料 identity（可选字段）</legend>
+                <div class="identity-grid">
+                  <label class="span-2">
+                    <span>中文别名</span>
+                    <input id="field-chinese-alias" type="text" placeholder="可选" />
+                  </label>
+                  <label class="span-2">
+                    <span>中文描述（支持多行 / Markdown）</span>
+                    <textarea
+                      id="field-zh-desc"
+                      rows="5"
+                      spellcheck="false"
+                      placeholder="可选，支持多行文本和 Markdown"
+                    ></textarea>
+                  </label>
+                  <label class="span-2">
+                    <span>官网 URL</span>
+                    <input id="field-website-url" type="url" placeholder="https://example.com" />
+                  </label>
+                  <label class="span-2">
+                    <span>隐私政策 URL</span>
+                    <input id="field-privacy-url" type="url" placeholder="https://example.com/privacy" />
+                  </label>
+                  <label class="span-2">
+                    <span>支持网站或联系方式</span>
+                    <input id="field-support-url" type="text" placeholder="可填网站或联系方式（可选）" />
+                  </label>
+                </div>
+              </fieldset>
+              <div class="span-2 icon-block">
+                <span class="field-label">应用图标</span>
+                <div class="icon-picker-row">
+                  <div class="icon-preview-wrap">
+                    <button type="button" id="btn-pick-icon" class="icon-preview-btn" aria-label="选择应用图标">
+                      <img id="icon-preview-img" class="icon-preview-img hidden" alt="应用图标预览" />
+                      <span id="icon-preview-placeholder" class="icon-preview-placeholder">图标</span>
+                    </button>
+                  </div>
+                  <div class="icon-picker-meta">
+                    <p class="hint icon-picker-hint">
+                      点击图标选择图片，推荐 512×512，PNG/JPG，单张不超过 5MB。
+                    </p>
+                    <p id="icon-store-hint" class="hint icon-store-hint hidden">
+                      已发布应用图标不可清空，仅支持上传新图替换。
+                    </p>
+                    <input id="field-icon" type="hidden" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="publish-section" aria-labelledby="publish-section-platform">
+            <h2 class="publish-section-title" id="publish-section-platform">3. 平台信息</h2>
+            <section class="publish-subsection hidden" id="row-web-oauth" aria-labelledby="publish-web-oauth-title">
+              <h3 class="publish-subsection-title" id="publish-web-oauth-title">Web 注册 / 登录与退出</h3>
+              <p class="hint">
+                须先完成「定位 / 创建应用」；WEB 提审前登记回调并向 AgentOS 同步。Client Secret 仅会在首次注册或「重置」后明文显示一次（与开发者控制台一致）。
+              </p>
+              <div class="form-grid publish-subsection-grid">
+                <label class="span-2">
+                  <span>注册 / 登录回调地址（每行一个 URL）</span>
+                  <textarea
+                    id="field-web-callback-urls"
+                    rows="3"
+                    placeholder="https://your.app/oauth/callback"
+                  ></textarea>
+                </label>
+                <label class="span-2">
+                  <span>退出登录通知地址（可选）</span>
+                  <input
+                    id="field-web-logout-notify"
+                    type="url"
+                    placeholder="https://your.app/oauth/logout-notify"
+                  />
+                </label>
+              </div>
+              <div class="publish-section-footer">
+                <button type="button" id="btn-configure-web-oauth" class="btn primary">
+                  注册回调并获取 Client ID / Secret
+                </button>
+                <button type="button" id="btn-update-web-oauth-callback" class="btn">
+                  更新回调地址
+                </button>
+                <button type="button" id="btn-rotate-web-oauth-secret" class="btn">
+                  重置 Client Secret
+                </button>
+              </div>
+            </section>
+            <div class="form-grid">
+              <label>
+                <span>目标平台</span>
+                <select id="field-platform">
+                  <option value="WEB">WEB</option>
+                  <option value="MAC">MAC</option>
+                  <option value="WINDOWS">Windows</option>
+                  <option value="LINUX">AgentOS (LINUX)</option>
+                </select>
+              </label>
+              <label>
+                <span>版本号</span>
+                <input id="field-version" type="text" placeholder="1.0.0" required />
+              </label>
+              <label>
+                <span>支持语言</span>
+                <input
+                  id="field-languages"
+                  type="text"
+                  value="English, 中文"
+                  placeholder="English, 中文"
+                />
+              </label>
+              <label class="span-2" id="row-deploy-url">
+                <span>Web 部署地址（已有网址或 PublishKit 返回的线上网址）</span>
+                <input id="field-deploy-url" type="url" placeholder="https://example.com/my-app" />
+              </label>
+              <label class="span-2 hidden" id="row-installer-upload">
+                <span id="label-installer-upload">安装包文件</span>
+                <div class="file-row">
+                  <input id="field-installer" type="text" readonly placeholder="AgentOS：可选 arm64 .agt" />
+                  <button type="button" id="btn-pick-installer" class="btn">浏览…</button>
+                </div>
+              </label>
+              <label class="span-2 hidden" id="row-installer-upload-x64">
+                <span id="label-installer-upload-x64">AgentOS x64 安装包 (.agt)</span>
+                <div class="file-row">
+                  <input id="field-installer-x64" type="text" readonly placeholder="AgentOS：可选 x64 .agt（与 arm64 至少填一个）" />
+                  <button type="button" id="btn-pick-installer-x64" class="btn">浏览…</button>
+                </div>
+              </label>
+              <label class="hidden" id="row-min-os">
+                <span>最低 AgentOS / 系统版本</span>
+                <select id="field-min-os"></select>
+              </label>
+              <label class="span-2">
+                <span>更新说明（支持多行 / Markdown）</span>
+                <textarea
+                  id="field-release-notes"
+                  rows="4"
+                  spellcheck="false"
+                  placeholder="首版可留空；有锁定版本时必填。支持多行文本和 Markdown"
+                ></textarea>
+              </label>
+              <div class="span-2 screenshot-block">
+                <div class="screenshot-block-header">
+                  <div>
+                    <span class="field-label">应用截图（<span id="screenshot-platform-label"></span>）</span>
+                    <p class="hint screenshot-subtitle">每个平台单独设置 1–5 张截图（含复用的商店截图），首页 banner 默认使用首张。</p>
+                  </div>
+                  <button type="button" id="btn-clear-screenshots" class="btn icon-only hidden" title="清空截图" aria-label="清空截图">×</button>
+                </div>
+                <div id="screenshot-empty" class="screenshot-empty">
+                  <button type="button" id="btn-add-screenshots-empty" class="screenshot-dropzone">
+                    <span class="screenshot-drop-title">点击添加截图</span>
+                    <span class="screenshot-drop-hint">PNG/JPG，单张不超过 5MB</span>
+                  </button>
+                </div>
+                <div id="screenshot-gallery" class="screenshot-gallery hidden">
+                  <button type="button" id="btn-screenshot-prev" class="screenshot-nav" aria-label="上一张">‹</button>
+                  <div class="screenshot-stage">
+                    <div id="screenshot-stage-inner" class="screenshot-stage-inner"></div>
+                    <div id="screenshot-counter" class="screenshot-counter">1 / 1</div>
+                    <button type="button" id="btn-screenshot-remove" class="screenshot-remove" title="删除当前截图" aria-label="删除当前截图">×</button>
+                    <button type="button" id="btn-screenshot-replace" class="screenshot-replace">重新选择</button>
+                    <div id="screenshot-add-slide" class="screenshot-add-slide hidden">
+                      <button type="button" id="btn-add-screenshots" class="screenshot-dropzone compact">
+                        <span class="screenshot-drop-title">新增截图</span>
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" id="btn-screenshot-next" class="screenshot-nav" aria-label="下一张">›</button>
+                </div>
+              </div>
+            </div>
+            <div class="publish-section-footer publish-section-footer-actions">
+              <button type="button" id="btn-preflight" class="btn">本地预检</button>
+              <button type="button" id="btn-publish" class="btn primary">提交审核</button>
+              <button type="button" id="btn-cancel-review" class="btn" disabled>撤销审核</button>
+              <button type="button" id="btn-poll-review" class="btn" disabled>开始轮询审核结果</button>
+            </div>
+          </section>
+        </form>
+        </div>
+        <div class="publish-terminal-dock">
+          <pre id="publish-log" class="log-box"></pre>
+          <pre id="publish-result" class="json-box"></pre>
+        </div>
+      </section>
+      </div>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

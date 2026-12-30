@@ -1,0 +1,25 @@
+{
+  "name": "@agentos-publish/desktop-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "agentos-plus-sdk-ts 商店桌面示例（AgentOS 登录与多平台发布）",
+  "type": "module",
+  "main": "electron/dist/main.cjs",
+  "scripts": {
+    "build:electron": "node scripts/build-electron-main.mjs",
+    "build:sdk": "pnpm --filter agentos-plus-sdk-ts run build",
+    "fixtures": "node scripts/build-demo-fixtures.mjs",
+    "desktop": "pnpm run build:sdk && pnpm run build:electron && pnpm run electron:install && electron .",
+    "electron:install": "node scripts/install-electron.mjs"
+  },
+  "dependencies": {
+    "agentos-plus-sdk-ts": "workspace:*",
+    "@napi-rs/keyring": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "electron": "^33.4.11",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  }
+}

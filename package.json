@@ -1,7 +1,7 @@
 {
   "name": "agentos-plus-sdk-ts",
-  "version": "0.1.1",
-  "description": "TypeScript SDK for AgentOS SaaS authentication, usage queries and static site publishing on Node.js",
+  "version": "0.2.0",
+  "description": "TypeScript SDK for AgentOS SaaS authentication, usage, static site publishing and Agent Store submissions on Node.js",
   "keywords": [
     "agentos",
     "sdk",
@@ -28,7 +28,9 @@
   "files": [
     "dist",
     "src/**/*.ts",
-    "README.zh-CN.md"
+    "README.zh-CN.md",
+    "docs/store.md",
+    "examples/agentstore.yaml.example"
   ],
   "engines": {
     "node": ">=20"
@@ -57,26 +59,39 @@
     "./remote": {
       "types": "./dist/remote-kit/index.d.ts",
       "import": "./dist/remote-kit/index.js"
+    },
+    "./publish/store": {
+      "types": "./dist/publish-kit/store.d.ts",
+      "import": "./dist/publish-kit/store.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node --input-type=module -e \"import { chmodSync } from 'node:fs'; chmodSync('dist/publish-kit/store/cli.js', 0o755)\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "pnpm build && tsc -p test/consumer && node --test test/*.test.mjs tests/*.test.mjs",
+    "test": "pnpm build && tsc -p test/consumer && node --test test/*.test.mjs tests/*.test.mjs test/store/*.test.mjs",
     "demo:auth": "node examples/auth.mjs",
     "demo:publish": "node examples/web-demo/publish.mjs",
     "demo:usage": "node examples/usage.mjs",
     "web": "pnpm --filter @agentos-publish/web-demo run dev",
     "example": "pnpm --filter @agentos-publish/web-demo run publish:site",
-    "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && pnpm run build"
+    "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && pnpm run build",
+    "demo:store": "pnpm --filter @agentos-publish/desktop-demo run desktop"
   },
   "dependencies": {
-    "fflate": "^0.8.4"
+    "@napi-rs/keyring": "^1.2.0",
+    "fflate": "^0.8.4",
+    "tar-stream": "^3.3.0",
+    "zip-stream": "^7.0.5"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/zip-stream": "^7.0.0",
     "typescript": "~5.9.3"
   },
   "packageManager": "pnpm@11.28.5+sha512.484563d30b4c2ad27cb48aa94ff2b302dbcebc8ff6bf28816c2589886e146ce7f76f354f3bc1a438e6f5e9768c302aa0a6f7add8232903cd4cf81426cbc14d9e",
-  "license": "MIT"
+  "license": "MIT",
+  "bin": {
+    "agentos-store": "./dist/publish-kit/store/cli.js",
+    "agentos-publish": "./dist/publish-kit/store/cli.js"
+  }
 }

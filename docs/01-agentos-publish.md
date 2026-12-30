@@ -2,7 +2,7 @@
 
 本文说明 AgentOS SaaS SDK 中 `PublishKitClient.publish()` 使用的协议。调用方负责取得 AgentOS 用户令牌并传入客户端。各 Kit 的实现状态、首次接入示例和本地运行步骤见 [中文 README](../README.zh-CN.md)。
 
-需要提交 Web 应用审核时，可将 PublishKit 返回的 `url` 作为 `deployUrl` 填入独立 SDK `agent-store-publish` 的 `storeClient.submission.submit()`。商店认证与提审由该 SDK 处理。
+仅托管时，SDK 发布后原网址直接可访问。将同一网页上架时，使用同一用户令牌、`appId` 和本次 `deploymentId` 调用 `submitForReview()`。从首次成功提交审核起，后续上传只保存文件。审核通过后，原网址才切换到该提交绑定的部署。撤审或驳回会保留已有线上内容。
 
 ## HTTP 协议
 
@@ -21,11 +21,17 @@
 
 `publish()`、`list()` 和 `get()` 收到 HTTP 错误响应时，统一抛出从 `agentos-plus-sdk-ts/publish` 导出的 `AgentOSApiError`。调用方可以根据 `status` 区分更新目标不存在或归属不匹配（404）、同一幂等键对应不同发布内容（409）等情况。`code` 携带服务端错误标识，缺省时使用 HTTP 状态码。`publish()` 的错误消息保留 HTTP 状态码和响应正文。用法见 [中文 README](../README.zh-CN.md#类型与错误处理)。
 
+## 商店审核
+
+- `uploadReviewAsset(appId, type, file, filename)` 通过 `POST /api/publish/v1/apps/{appId}/assets` 上传 ICON 或 SCREENSHOT，返回可用于提审的素材键。
+- `submitForReview(input)` 通过 `POST /api/publish/v1/apps/{appId}/submissions` 提交 WEB 版本。提供版本号、支持语言、应用名称、分类、简要描述、图标和截图。已发布版本的更新需填写 `releaseNotes`。同一资料重试应复用素材键和幂等键，默认幂等键由部署 ID 和版本号组成。
+- `getReview(appId, versionId)` 通过 `GET /api/publish/v1/apps/{appId}/submissions/{versionId}` 查询当前审核状态。审核结果和网页托管状态分别通过 `reviewStatus` 和 `get(appId).status` 提供。
+
 ## 查询成品
 
 `list()` 调用 `GET /api/publish/v1/apps`，返回当前用户在当前 OAuth client 下的静态站点数组，按应用最近更新时间倒序。没有成品时返回空数组。`get(appId)` 调用 `GET /api/publish/v1/apps/{appId}`，找不到、已删除或不属于当前用户和 client 时返回 404。两者均携带用户 Bearer token。Plus 从当前身份派生 Store OpenID 和 clientId，并以服务端凭据访问 Store 查询接口。
 
-每项返回 `appId`、`name`、最近上传的 `deploymentId`、`url` 和 `status`。尚未分配域名时 `url` 为 null。`PUBLISHED` 表示网站正在提供 `liveDeploymentId` 对应的内容，管理员恢复旧版时它可与最近上传的版本不同。`STAGED` 表示尚未上线。`SUSPENDED` 表示后台已下架，允许保存新版本，`message` 提示联系管理员恢复。后两种状态的 `liveDeploymentId` 均为 null。
+每项返回 `appId`、`name`、最近上传的 `deploymentId`、`url` 和 `status`。尚未分配域名时 `url` 为 null。`PUBLISHED` 表示网站正在提供 `liveDeploymentId` 对应的内容，有候选部署时它可与最近上传的版本不同。`STAGED` 表示尚未上线。`SUSPENDED` 表示后台已下架，允许保存新版本，`message` 提示联系管理员恢复。后两种状态的 `liveDeploymentId` 均为 null。
 
 ## 为什么要验证 ZIP 字节
 

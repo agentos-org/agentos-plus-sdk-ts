@@ -25,7 +25,8 @@ test('each subpath loads only its own kit, without loading the ZIP library on im
       export async function resolve(specifier, context, next) {
         const result = await next(specifier, context)
         const kit = /\\/dist\\/(auth|publish|usage|remote)-kit\\//.exec(result.url)?.[1]
-        if ((kit && kit !== ${JSON.stringify(kit)}) || specifier === 'fflate') {
+        if ((kit && kit !== ${JSON.stringify(kit)}) || result.url.includes('/dist/publish-kit/store') ||
+            ['fflate', 'tar-stream', 'zip-stream', '@napi-rs/keyring'].includes(specifier)) {
           throw new Error('Unexpected dependency: ' + result.url)
         }
         return result

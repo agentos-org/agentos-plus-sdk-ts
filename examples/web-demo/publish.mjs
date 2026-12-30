@@ -46,6 +46,9 @@ if (directory === "--list") {
     idempotencyKey,
   });
   console.log(result);
+  if (result.status === "PUBLISHED" && result.liveDeploymentId === result.deploymentId) {
+    console.log("已上线的网址:", result.url);
+  }
 }
 
 function loadDotEnv(filePath) {

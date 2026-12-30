@@ -2,7 +2,7 @@
 
 [English](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/README.md) · 简体中文 · [GitHub](https://github.com/agentos-org/agentos-plus-sdk-ts) · [问题反馈](https://github.com/agentos-org/agentos-plus-sdk-ts/issues) · [MIT](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/LICENSE)
 
-面向 AgentOS SaaS 的 TypeScript SDK，支持 Node.js 20+ 和 ES 模块，可用于登录、发布静态站点和查询账户用量。
+面向 AgentOS SaaS 的 TypeScript SDK，支持 Node.js 20+ 和 ES 模块，可用于登录、部署静态站点、向商店提交多平台版本和查询账户用量。
 
 ## 安装
 
@@ -14,7 +14,8 @@ npm install agentos-plus-sdk-ts
 
 | 导入路径 | 客户端 | 已提供的能力 |
 | --- | --- | --- |
-| `agentos-plus-sdk-ts/publish` | `PublishKitClient` | 发布、更新和查询静态站点 |
+| `agentos-plus-sdk-ts/publish` | `PublishKitClient` | 托管静态站点、提交商店审核和查询结果 |
+| `agentos-plus-sdk-ts/publish/store` | `StoreClient` | 支持商店打包、上传和多平台提审 |
 | `agentos-plus-sdk-ts/auth` | `AuthKitClient` | 浏览器或设备登录、令牌刷新、用户信息和登出 |
 | `agentos-plus-sdk-ts/usage` | `UsageKitClient` | 查询订阅、额度、余额、消费和节省金额 |
 | `agentos-plus-sdk-ts/remote` | `RemoteKitClient` | SaaS 远程转发占位 |
@@ -46,7 +47,67 @@ else console.log(site.appId, site.liveDeploymentId, site.url)
 
 将返回的 `appId` 保存为字符串。更新同一站点时，把它传给 `publish()`。重试同一份快照时复用幂等键，发布新版本时换用新键。
 
-`list()` 列出当前用户在当前 OAuth client 下的站点，`get(appId)` 查询单个站点。发布、详情和列表均返回站点当前状态。`PUBLISHED` 表示网址可访问，当前提供的版本为 `liveDeploymentId`。`STAGED` 表示尚无线上版本。`SUSPENDED` 表示后台已下架，新文件仍可保存。此时应展示返回的 `message`，提示用户联系管理员。管理员可恢复指定版本，因此线上版本可能与上传的 `deploymentId` 不同。查询需要部署包含成品查询接口的 Plus 和 Store。原有导入路径 `agentos-plus-sdk-ts/static-site` 也可使用。如需向 Agent Store 提审，可将发布结果的 URL 作为 `deployUrl` 传给独立的 `agent-store-publish` SDK。[发布协议与打包约定](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
+`list()` 列出当前用户在当前 OAuth client 下的站点，`get(appId)` 查询单个站点。发布、详情和列表均返回站点当前状态。`PUBLISHED` 表示网址可访问，当前提供的版本为 `liveDeploymentId`。`STAGED` 表示尚无线上版本。`SUSPENDED` 表示后台已下架，新文件仍可保存。此时应展示返回的 `message`，提示用户联系管理员。管理员恢复托管后，原网址提供最近允许上线的版本。查询需要部署包含成品查询接口的 Plus 和 Store。原有导入路径 `agentos-plus-sdk-ts/static-site` 也可使用。[发布协议与打包约定](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
+
+### 将同一静态网页提交商店审核
+
+首次提审前，`publish()` 直接更新网址。仅托管的站点不会进入商店。首次提审后，新的上传保留为候选部署，网址继续提供上一个线上版本，审核通过后才切换。通过 `liveDeploymentId === deploymentId` 判断本次上传是否在线。使用同一 Plus 令牌上传图标和截图，或者复用此应用的素材键。
+
+```ts
+import { readFile } from 'node:fs/promises'
+
+const icon = await publish.uploadReviewAsset(site.appId, 'ICON', new Blob([await readFile('icon.png')], { type: 'image/png' }), 'icon.png')
+const screenshot = await publish.uploadReviewAsset(site.appId, 'SCREENSHOT', new Blob([await readFile('screen.png')], { type: 'image/png' }), 'screen.png')
+const submission = await publish.submitForReview({
+  appId: site.appId, deploymentId: site.deploymentId, version: '1.0.0',
+  supportedLanguages: ['English'], name: 'My site', shortDescription: 'A guide to local gardens',
+  categoryId: process.env.STORE_CATEGORY_ID!, iconAssetKey: icon, screenshotAssetKeys: [screenshot],
+})
+console.log(await publish.getReview(site.appId, submission.versionId))
+```
+
+已上架网页的版本更新需填写 `releaseNotes`。重试相同提审时复用素材键，默认幂等键由部署 ID 和版本号组成。
+
+## 提交 Agent Store 多平台审核
+
+安装主 SDK 即可使用商店客户端和两个 CLI 命令。
+
+```sh
+npm install agentos-plus-sdk-ts
+```
+
+商店客户端与 `PublishKitClient` 共用 `baseUrl` 和 AgentOS 用户令牌，商店请求发往 `{baseUrl}/publishkit/...`。提交时传入应用资料、图标、截图和 `platforms` 数组。macOS（`MAC`）和 Windows（`WINDOWS`）使用安装包 ZIP，AgentOS（`LINUX`）使用 arm64 或 x64 的 `.agt` 包，也可以同时提交两个架构。Web（`WEB`）传入已有的 `deployUrl`。结果按平台返回 `platformVersionId` 和 `reviewStatus`。
+
+```ts
+import { StoreClient, type StoreSubmissionRequest } from 'agentos-plus-sdk-ts/publish/store'
+
+async function submitForReview(input: Omit<StoreSubmissionRequest, 'appId' | 'bundleId'>) {
+  const store = new StoreClient({
+    baseUrl: process.env.AGENTOS_BASE_URL!,
+    accessToken: process.env.AGENTOS_ACCESS_TOKEN!,
+  })
+  try {
+    let developer = await store.developer.getMe()
+    if (!developer.displayName) {
+      developer = await store.developer.setDisplayName('LiteVar')
+    }
+    if (!developer.bundleIdPrefix) {
+      developer = await store.developer.setBundleIdPrefix('com.litevar')
+    }
+    developer = await store.developer.assertProfileComplete()
+    const bundleId = `${developer.bundleIdPrefix}.${input.bundleIdSuffix}`
+    const { appId } = await store.apps.ensureApp({ ...input, bundleId })
+    return await store.submission.submit({ ...input, bundleId, appId })
+  } finally {
+    store.dispose()
+  }
+}
+```
+
+
+在仓库根目录运行 `pnpm demo:store` 可打开 Electron 示例。使用 AgentOS 登录后，定位或创建商店应用，选择平台并填写安装包或 Web 地址，即可体验预检、上传、查看审核状态和撤回提审。宿主也可以通过 `store.webOAuth` 配置 Web OAuth。主 SDK 提供 `agentos-store` CLI 和别名 `agentos-publish`。[桌面示例](examples/desktop-demo/) · [商店接入指南](docs/store.md)
+
+`agentos-store publish --config <path>` 会加载配置并检查开发者资料，资料不全时从环境变量读取或提示补充，随后输出配置和 Bundle ID。该命令不会打包、上传或提交审核。提交审核时，可先使用 `store.submission.packageOnly()` 准备所需安装包，再传给 `store.submission.submit()` 上传并提审。
 
 ## 通过 AuthKit 登录
 
@@ -94,13 +155,15 @@ console.log(quota?.usage, balance.availableBalance)
 
 ## 类型与错误处理
 
-所有入口都包含 TypeScript 声明，并导出同一个 `AgentOSApiError` 类。已包含标准 Web API 类型的项目可以直接使用这些声明，无需为 SDK 安装 `@types/node`。从当前 Kit 导入异常类即可处理 HTTP 和业务错误。`status` 是 HTTP 状态码，`code` 是服务端错误码，缺省时使用 HTTP 状态码。服务端也可能在 HTTP 200 响应中返回业务错误。
+各 SaaS Kit 均包含 TypeScript 声明，并导出同一个 `AgentOSApiError` 类。已包含标准 Web API 类型的项目可以直接使用这些声明，无需为 SDK 安装 `@types/node`。从当前 Kit 导入异常类即可处理 HTTP 和业务错误。`status` 是 HTTP 状态码，`code` 是服务端错误码，缺省时使用 HTTP 状态码。服务端也可能在 HTTP 200 响应中返回业务错误。
 
 查询用户信息、余额、汇总或分页明细时，如果 `data` 缺失、为 `null` 或不是所需的对象，SDK 会抛出 `code` 为 `INVALID_RESPONSE` 的 `AgentOSApiError`。`getSubscription()` 和 `getQuota()` 允许空数据，`logout()` 成功时返回 `void`。
 
+商店入口 `/publish/store` 导出 `AgentStoreError`、`StoreApiError` 和相应的恢复操作。
+
 ## 从源码运行示例
 
-使用 pnpm 安装工作区依赖。`pnpm test` 会先构建 SDK 并检查公开类型，再运行测试。
+使用 pnpm 安装工作区依赖。`pnpm test` 会先构建 SDK 并检查公开类型，再运行 SaaS 和商店两套测试。
 
 ```sh
 git clone https://github.com/agentos-org/agentos-plus-sdk-ts.git

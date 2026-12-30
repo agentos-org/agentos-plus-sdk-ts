@@ -60,7 +60,7 @@ test('publish kit still validates, archives and uploads a repeatable snapshot', 
   assert.equal(fetchMock.mock.callCount(), 2)
 })
 
-test('store submission facade is no longer exported', () => {
+test('store submission stays outside the default SDK entry', () => {
   assert.equal(agentOsPublish.StoreClient, undefined)
   assert.equal(agentOsPublish.StoreSubmission, undefined)
   assert.equal(agentOsPublish.createAgentOsPublish, undefined)

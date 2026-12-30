@@ -36,7 +36,7 @@ export async function readJson(url: URL | string, init: RequestInit, httpErrorLa
     const code = data?.error ?? data?.code
     const message = httpErrorLabel && !response.ok
       ? `${httpErrorLabel} (${response.status}): ${body}`
-      : data?.error_description ?? data?.msg ?? data?.error
+      : data?.error_description ?? data?.msg ?? data?.message ?? data?.error
     throw new AgentOSApiError(response.status, typeof code === 'string' || typeof code === 'number' ? code : response.status,
       typeof message === 'string' ? message : `HTTP ${response.status}`)
   }

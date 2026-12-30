@@ -30,6 +30,39 @@ export interface PublishedApp extends SitePublicationState {
   url: string | null
 }
 
+export interface StaticSiteReviewInput {
+  appId: string
+  deploymentId: string
+  version: string
+  supportedLanguages: string[]
+  name: string
+  shortDescription: string
+  categoryId: string
+  iconAssetKey: string
+  screenshotAssetKeys: string[]
+  releaseNotes?: string
+  chineseAlias?: string
+  chineseDescription?: string
+  websiteUrl?: string
+  privacyUrl?: string
+  supportUrl?: string
+  idempotencyKey?: string
+}
+
+export interface StaticSiteReview {
+  appId: string
+  versionId: string
+  deploymentId: string
+  reviewStatus: string
+}
+
+function readReview(data: Record<string, unknown>, appId: string): StaticSiteReview {
+  if (data.appId !== appId || typeof data.versionId !== 'string' || !data.versionId ||
+      typeof data.deploymentId !== 'string' || !data.deploymentId ||
+      typeof data.reviewStatus !== 'string' || !data.reviewStatus) throw new Error('Invalid review response')
+  return { appId, versionId: data.versionId, deploymentId: data.deploymentId, reviewStatus: data.reviewStatus }
+}
+
 function validateAppId(appId: string) {
   if (!/^[1-9]\d{0,18}$/.test(appId) || BigInt(appId) > 9223372036854775807n) {
     throw new Error('Expected a valid appId returned by publish')
@@ -71,6 +104,38 @@ export class PublishKitClient {
   async get(appId: string): Promise<PublishedApp> {
     validateAppId(appId)
     return publishedApp(await this.query('/' + appId))
+  }
+
+  async uploadReviewAsset(appId: string, type: 'ICON' | 'SCREENSHOT', file: Blob, filename: string): Promise<string> {
+    validateAppId(appId)
+    const body = new FormData()
+    body.set('type', type)
+    body.set('file', file, filename)
+    const { data } = await readJson(endpoint(this.options.baseUrl, `/api/publish/v1/apps/${appId}/assets`), {
+      method: 'POST', headers: { Authorization: 'Bearer ' + await bearer(this.options) }, body,
+    })
+    if (typeof data.objectKey !== 'string' || !data.objectKey) throw new Error('Invalid review asset')
+    return data.objectKey
+  }
+
+  async submitForReview(input: StaticSiteReviewInput): Promise<StaticSiteReview> {
+    validateAppId(input.appId)
+    const { appId, deploymentId, version, supportedLanguages, screenshotAssetKeys,
+      releaseNotes, idempotencyKey, ...identity } = input
+    const { data } = await readJson(endpoint(this.options.baseUrl, `/api/publish/v1/apps/${appId}/submissions`), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + await bearer(this.options), 'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey ?? deploymentId + ':' + version },
+      body: JSON.stringify({ staticDeploymentId: deploymentId, version, supportedLanguages: supportedLanguages.join(', '),
+        releaseNotes, screenshotAssetKeys, identity: { ...identity, englishDescription: identity.shortDescription } }),
+    })
+    return readReview(data, appId)
+  }
+
+  async getReview(appId: string, versionId: string): Promise<StaticSiteReview> {
+    validateAppId(appId)
+    validateAppId(versionId)
+    return readReview(await this.query(`/${appId}/submissions/${versionId}`), appId)
   }
 
   async publish(input: PublishKitInput): Promise<PublishKitResult> {
