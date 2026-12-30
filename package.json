@@ -1,6 +1,6 @@
 {
   "name": "agentos-plus-sdk-ts",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "TypeScript SDK for AgentOS SaaS authentication, usage, static site publishing and Agent Store submissions on Node.js",
   "keywords": [
     "agentos",

@@ -24,25 +24,31 @@ test('creates without appId and updates by appId', async () => {
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
-    const client = new PublishKitClient({ baseUrl: `http://127.0.0.1:${server.address().port}/`, accessToken: 'fixture' })
+    const client = new PublishKitClient({ baseUrl: `http://127.0.0.1:${server.address().port}/agentos-server/`, accessToken: 'fixture' })
     const input = { kind: 'static-site', name: '我的网页', directory, idempotencyKey: 'snapshot-1' }
     const first = await client.publish(input)
     assert.equal(first.appId, '123')
-    assert.equal(received[0].path, '/api/publish/v1/deployments')
+    assert.equal(received[0].path, '/agentos-server/publishkit/static-deployments')
     assert.equal(received[0].auth, 'Bearer fixture')
     assert.equal(received[0].key, 'snapshot-1')
+    assert.equal(received[0].body.get('requestKey'), 'snapshot-1')
     assert.equal(received[0].body.has('appId'), false)
     assert.equal(received[0].body.has('projectId'), false)
     const firstArchive = new Uint8Array(await received[0].body.get('archive').arrayBuffer())
     await client.publish(input)
     assert.deepEqual(new Uint8Array(await received[1].body.get('archive').arrayBuffer()), firstArchive)
     assert.equal(received[1].key, 'snapshot-1')
+    assert.equal(received[1].body.get('requestKey'), 'snapshot-1')
     await client.publish({ ...input, appId: first.appId, idempotencyKey: 'snapshot-2' })
     assert.equal(received[2].body.get('appId'), '123')
+    assert.equal(received[2].body.get('requestKey'), 'snapshot-2')
     assert.equal(received[2].body.has('projectId'), false)
     for (const appId of ['', '0', '-1', '9223372036854775808'])
       await assert.rejects(client.publish({ ...input, appId }), /valid appId/)
     assert.equal(received.length, 3)
+    await client.publish({ ...input, idempotencyKey: undefined })
+    assert.match(received[3].key, /^[0-9a-f-]{36}$/)
+    assert.equal(received[3].body.get('requestKey'), received[3].key)
     status = 409
     await assert.rejects(client.publish({ ...input, appId: first.appId }), error => {
       assert.ok(error instanceof AgentOSApiError)
@@ -55,6 +61,29 @@ test('creates without appId and updates by appId', async () => {
     await new Promise(resolve => server.close(resolve))
     await rm(directory, { recursive: true, force: true })
   }
+})
+
+test('review assets, submission and status use the published site routes', async t => {
+  const kit = new PublishKitClient({ baseUrl: 'https://example.test/plus', accessToken: 'fixture' })
+  const site = '/plus/publishkit/published-apps/123'
+  const review = { appId: '123', deploymentId: 'deployment', versionId: '456', reviewStatus: 'PENDING' }
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests.push([init.method ?? 'GET', url.pathname])
+    if (url.pathname === site + '/assets') return Response.json({ objectKey: 'icon' })
+    return Response.json(review)
+  })
+  const icon = await kit.uploadReviewAsset('123', 'ICON', new Blob(['image']), 'icon.png')
+  assert.deepEqual(await kit.submitForReview({
+    appId: '123', deploymentId: 'deployment', version: '1.0.0', supportedLanguages: ['English'],
+    name: 'Test', shortDescription: 'Test', categoryId: '1', iconAssetKey: icon, screenshotAssetKeys: ['shot'],
+  }), review)
+  assert.deepEqual(await kit.getReview('123', '456'), review)
+  assert.deepEqual(requests, [
+    ['POST', site + '/assets'],
+    ['POST', site + '/submissions'],
+    ['GET', site + '/submissions/456'],
+  ])
 })
 
 test('publish and query share HTTP errors even when the gateway returns plain text', async t => {
@@ -75,7 +104,7 @@ test('suspended publishes and queries return the hold and the selected version a
   const kit = new PublishKitClient({ baseUrl: 'https://example.test', accessToken: 'fixture' })
   const app = { appId: '123', name: 'site', deploymentId: 'new', url: 'https://site.example.test',
     status: 'SUSPENDED', liveDeploymentId: null, message: '网页已下架，请联系管理员恢复上线。' }
-  t.mock.method(globalThis, 'fetch', async url => Response.json(String(url).endsWith('/apps') ? [app] : app))
+  t.mock.method(globalThis, 'fetch', async url => Response.json(String(url).endsWith('/published-apps') ? [app] : app))
   const saved = await kit.publish({ kind: 'static-site', name: 'site', directory: './examples/web-demo/site' })
   assert.equal(saved.status, 'SUSPENDED')
   assert.equal(saved.message, app.message)

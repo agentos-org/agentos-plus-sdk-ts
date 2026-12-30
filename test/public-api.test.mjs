@@ -35,10 +35,11 @@ test('publish kit still validates, archives and uploads a repeatable snapshot', 
     status: 'PUBLISHED', liveDeploymentId: 'deployment', message: null }
   const archives = []
   const fetchMock = t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url, 'https://api.example.invalid/api/publish/v1/deployments')
+    assert.equal(url, 'https://api.example.invalid/publishkit/static-deployments')
     assert.equal(options.method, 'POST')
     assert.equal(options.headers.Authorization, 'Bearer test-token')
     assert.equal(options.headers['Idempotency-Key'], 'snapshot')
+    assert.equal(options.body.get('requestKey'), 'snapshot')
     assert.equal(options.body.get('kind'), 'static-site')
     assert.equal(options.body.has('projectId'), false)
     assert.equal(options.body.get('name'), 'SDK test')

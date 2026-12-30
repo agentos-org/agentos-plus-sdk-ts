@@ -3,6 +3,8 @@ import { bearer, endpoint, readJson, type ClientOptions } from '../core/http.js'
 
 export { AgentOSApiError } from '../core/http.js'
 
+const publishedAppsPath = '/publishkit/published-apps'
+
 interface SitePublicationState {
   status: 'PUBLISHED' | 'STAGED' | 'SUSPENDED'
   liveDeploymentId: string | null
@@ -89,7 +91,7 @@ export class PublishKitClient {
   constructor(private readonly options: ClientOptions) {}
 
   private async query(path: string) {
-    const { data } = await readJson(endpoint(this.options.baseUrl, '/api/publish/v1/apps' + path), {
+    const { data } = await readJson(endpoint(this.options.baseUrl, publishedAppsPath + path), {
       headers: { Authorization: 'Bearer ' + await bearer(this.options) },
     })
     return data
@@ -111,7 +113,7 @@ export class PublishKitClient {
     const body = new FormData()
     body.set('type', type)
     body.set('file', file, filename)
-    const { data } = await readJson(endpoint(this.options.baseUrl, `/api/publish/v1/apps/${appId}/assets`), {
+    const { data } = await readJson(endpoint(this.options.baseUrl, `${publishedAppsPath}/${appId}/assets`), {
       method: 'POST', headers: { Authorization: 'Bearer ' + await bearer(this.options) }, body,
     })
     if (typeof data.objectKey !== 'string' || !data.objectKey) throw new Error('Invalid review asset')
@@ -122,7 +124,7 @@ export class PublishKitClient {
     validateAppId(input.appId)
     const { appId, deploymentId, version, supportedLanguages, screenshotAssetKeys,
       releaseNotes, idempotencyKey, ...identity } = input
-    const { data } = await readJson(endpoint(this.options.baseUrl, `/api/publish/v1/apps/${appId}/submissions`), {
+    const { data } = await readJson(endpoint(this.options.baseUrl, `${publishedAppsPath}/${appId}/submissions`), {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + await bearer(this.options), 'Content-Type': 'application/json',
         'Idempotency-Key': idempotencyKey ?? deploymentId + ':' + version },
@@ -142,17 +144,19 @@ export class PublishKitClient {
     if (input.appId !== undefined) validateAppId(input.appId)
     const { archiveStaticSite } = await import('./static-site.js')
     const archive = await archiveStaticSite(input.directory)
+    const requestKey = input.idempotencyKey ?? randomUUID()
     const body = new FormData()
     body.set('kind', input.kind)
+    body.set('requestKey', requestKey)
     if (input.appId !== undefined) body.set('appId', input.appId)
     body.set('name', input.name)
     body.set('archive', new Blob([new Uint8Array(archive)]), 'site.zip')
-    const url = endpoint(this.options.baseUrl, '/api/publish/v1/deployments')
+    const url = endpoint(this.options.baseUrl, '/publishkit/static-deployments')
     const { data } = await readJson(url.href, {
       method: 'POST',
       headers: {
         Authorization: 'Bearer ' + await bearer(this.options),
-        'Idempotency-Key': input.idempotencyKey ?? randomUUID(),
+        'Idempotency-Key': requestKey,
       },
       body,
       signal: AbortSignal.timeout(120000),

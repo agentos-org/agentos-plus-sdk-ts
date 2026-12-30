@@ -6,11 +6,12 @@
 
 ## HTTP 协议
 
-[`PublishKitClient`](../src/publish-kit/index.ts) 向服务基址下的 `POST /api/publish/v1/deployments` 发起请求。请求头携带用户的 `Authorization: Bearer <accessToken>` 和本次发布的 `Idempotency-Key`。表单使用 `multipart/form-data`。
+[`PublishKitClient`](../src/publish-kit/index.ts) 向服务基址下的 `POST /publishkit/static-deployments` 发起请求。请求头携带用户的 `Authorization: Bearer <accessToken>` 和本次发布的 `Idempotency-Key`。表单使用 `multipart/form-data`。
 
 | 表单字段 | 编码约定 |
 | --- | --- |
 | `kind` | 当前支持 `static-site`。 |
+| `requestKey` | 使用调用方传入的 `idempotencyKey`，与请求头 `Idempotency-Key` 一致。省略时 SDK 生成 UUID。支持 1 至 128 个英文字母、数字、下划线或连字符。 |
 | `name` | 应用显示名称。同一发布重试时保持一致。 |
 | `appId` | 首次创建时省略该字段；更新时传入服务返回的十进制正整数字符串，最大为有符号 64 位整数。调用方应始终以字符串保存。 |
 | `archive` | 文件名为 `site.zip` 的二进制附件，包含快照目录下的文件。 |
@@ -23,13 +24,13 @@
 
 ## 商店审核
 
-- `uploadReviewAsset(appId, type, file, filename)` 通过 `POST /api/publish/v1/apps/{appId}/assets` 上传 ICON 或 SCREENSHOT，返回可用于提审的素材键。
-- `submitForReview(input)` 通过 `POST /api/publish/v1/apps/{appId}/submissions` 提交 WEB 版本。提供版本号、支持语言、应用名称、分类、简要描述、图标和截图。已发布版本的更新需填写 `releaseNotes`。同一资料重试应复用素材键和幂等键，默认幂等键由部署 ID 和版本号组成。
-- `getReview(appId, versionId)` 通过 `GET /api/publish/v1/apps/{appId}/submissions/{versionId}` 查询当前审核状态。审核结果和网页托管状态分别通过 `reviewStatus` 和 `get(appId).status` 提供。
+- `uploadReviewAsset(appId, type, file, filename)` 通过 `POST /publishkit/published-apps/{appId}/assets` 上传 ICON 或 SCREENSHOT，返回可用于提审的素材键。
+- `submitForReview(input)` 通过 `POST /publishkit/published-apps/{appId}/submissions` 提交 WEB 版本。提供版本号、支持语言、应用名称、分类、简要描述、图标和截图。已发布版本的更新需填写 `releaseNotes`。同一资料重试应复用素材键和幂等键，默认幂等键由部署 ID 和版本号组成。
+- `getReview(appId, versionId)` 通过 `GET /publishkit/published-apps/{appId}/submissions/{versionId}` 查询当前审核状态。审核结果和网页托管状态分别通过 `reviewStatus` 和 `get(appId).status` 提供。
 
 ## 查询成品
 
-`list()` 调用 `GET /api/publish/v1/apps`，返回当前用户在当前 OAuth client 下的静态站点数组，按应用最近更新时间倒序。没有成品时返回空数组。`get(appId)` 调用 `GET /api/publish/v1/apps/{appId}`，找不到、已删除或不属于当前用户和 client 时返回 404。两者均携带用户 Bearer token。Plus 从当前身份派生 Store OpenID 和 clientId，并以服务端凭据访问 Store 查询接口。
+`list()` 调用 `GET /publishkit/published-apps`，返回当前用户在当前 OAuth client 下的静态站点数组，按应用最近更新时间倒序。没有成品时返回空数组。`get(appId)` 调用 `GET /publishkit/published-apps/{appId}`，找不到、已删除或不属于当前用户和 client 时返回 404。两者均携带用户 Bearer token。Plus 从当前身份派生 Store OpenID 和 clientId，并以服务端凭据访问 Store 查询接口。
 
 每项返回 `appId`、`name`、最近上传的 `deploymentId`、`url` 和 `status`。尚未分配域名时 `url` 为 null。`PUBLISHED` 表示网站正在提供 `liveDeploymentId` 对应的内容，有候选部署时它可与最近上传的版本不同。`STAGED` 表示尚未上线。`SUSPENDED` 表示后台已下架，允许保存新版本，`message` 提示联系管理员恢复。后两种状态的 `liveDeploymentId` 均为 null。
 

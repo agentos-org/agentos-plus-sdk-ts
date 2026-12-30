@@ -47,6 +47,8 @@ else console.log(site.appId, site.liveDeploymentId, site.url)
 
 将返回的 `appId` 保存为字符串。更新同一站点时，把它传给 `publish()`。重试同一份快照时复用幂等键，发布新版本时换用新键。
 
+SDK 向 `/publishkit/static-deployments` 上传站点，把 `idempotencyKey` 写入表单字段 `requestKey`。站点查询使用同一服务基址下的 `/publishkit/published-apps`。
+
 `list()` 列出当前用户在当前 OAuth client 下的站点，`get(appId)` 查询单个站点。发布、详情和列表均返回站点当前状态。`PUBLISHED` 表示网址可访问，当前提供的版本为 `liveDeploymentId`。`STAGED` 表示尚无线上版本。`SUSPENDED` 表示后台已下架，新文件仍可保存。此时应展示返回的 `message`，提示用户联系管理员。管理员恢复托管后，原网址提供最近允许上线的版本。查询需要部署包含成品查询接口的 Plus 和 Store。原有导入路径 `agentos-plus-sdk-ts/static-site` 也可使用。[发布协议与打包约定](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
 
 ### 将同一静态网页提交商店审核

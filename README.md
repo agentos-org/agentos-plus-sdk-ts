@@ -47,6 +47,8 @@ else console.log(site.appId, site.liveDeploymentId, site.url)
 
 Save the returned `appId` as a string. Pass it to `publish()` to update the same site. Reuse the idempotency key when retrying the same snapshot and choose a new key for each new version.
 
+The SDK uploads to `/publishkit/static-deployments` and sends `idempotencyKey` as the `requestKey` form field. Site queries use `/publishkit/published-apps` under the same service base URL.
+
 Use `list()` for sites owned by the current user and OAuth client, or `get(appId)` for one site. Publish, get and list report the current site status. `PUBLISHED` means the URL serves `liveDeploymentId`. `STAGED` means it has no live release. `SUSPENDED` means uploads are saved while the site stays offline. Show the returned `message` and ask the user to contact an administrator. Restoring hosting serves the most recent deployment eligible to go live. Queries require deployments of Plus and Store that include the published-app endpoints. The `agentos-plus-sdk-ts/static-site` import remains available. [Publishing protocol and archive rules (Chinese)](https://github.com/agentos-org/agentos-plus-sdk-ts/blob/main/docs/01-agentos-publish.md)
 
 ### Submit the hosted site to the Store
